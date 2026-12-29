@@ -41,7 +41,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p id="msg" role="status"></p>
 <h2>খাতার এন্ট্রি</h2><div class="box" id="log"></div>
 <h2>সব তথ্য রিসেট</h2><div class="box"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="off" aria-label="রিসেট পাসওয়ার্ড"><button id="reset">রিসেট</button><p id="rmsg" role="status"></p></div>
-<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৩</small></p>
+<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৪</small></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -134,7 +134,8 @@ function draw(){
  $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)?'':row(`${esc(e.date)} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
  $('tabs').innerHTML=Object.keys(T).map(k=>`<button data-tab="${k}" aria-pressed="${k==tab}">${T[k]}</button>`).join('');
 }
-function fill(){const day=$('date').value;document.querySelectorAll('[data-m]').forEach(x=>{const e=d.e.find(e=>e.t=='meal'&&e.f&&e.date==day&&e.who==d.m[x.dataset.m]);const off=isOff(d.m[x.dataset.m],day);x.disabled=off||!!e&&locked(e);x.checked=!off&&e?.f[x.dataset.s]=='1';x.closest('.row').style.opacity=x.disabled?.4:1})}
+function srcDay(day,has){if(d.e.some(e=>e.date===day&&has(e)))return day;return d.e.filter(e=>e.date<day&&has(e)).map(e=>e.date).sort().pop()}
+function fill(){const day=$('date').value,src=[0,1,2].map(j=>srcDay(day,e=>e.t=='meal'&&e.f?.[j]=='1'));document.querySelectorAll('[data-m]').forEach(x=>{const who=d.m[x.dataset.m],j=+x.dataset.s,own=d.e.find(e=>e.t=='meal'&&e.f&&e.date==day&&e.who==who),off=isOff(who,day),lock=!!own&&locked(own),from=lock?day:src[j];x.disabled=off||lock;x.checked=!off&&d.e.some(e=>e.t=='meal'&&e.date==from&&e.who==who&&e.f?.[j]=='1');x.closest('.row').style.opacity=x.disabled?.4:1})}
 document.addEventListener('change',ev=>{if(tab!='meal')return;const a=ev.target.dataset.all;
  if(a!==undefined)document.querySelectorAll(`[data-m][data-s="${a}"]:not(:disabled)`).forEach(x=>x.checked=ev.target.checked);
  if(ev.target.id=='date')fill()});
@@ -142,7 +143,7 @@ const boxes=attr=>'<span class="chk">'+S.map((x,i)=>`<label><input type="checkbo
 const riceOf=(who,day,ses)=>d.e.filter(e=>e.t=='cook'&&e.who===who&&e.date==day&&e.s==ses);
 const box=k=>{const[i,j]=k.split('-');return document.querySelector(`[data-c="${i}"][data-s="${j}"]`)};
 const qty=c=>document.querySelector(`[data-q="${c.dataset.c}-${c.dataset.s}"]`);
-function fillRice(){const day=$('date').value;document.querySelectorAll('[data-c]').forEach(c=>{const who=d.m[c.dataset.c],es=riceOf(who,day,S[c.dataset.s]),off=isOff(who,day),q=qty(c),v=es.reduce((a,e)=>a+e.v,0);c.disabled=q.disabled=off||es.some(locked);c.checked=v>0;q.value=v||''})}
+function fillRice(){const day=$('date').value,src=S.map(x=>srcDay(day,e=>e.t=='cook'&&e.who&&e.s==x));document.querySelectorAll('[data-c]').forEach(c=>{const who=d.m[c.dataset.c],j=+c.dataset.s,off=isOff(who,day),lock=riceOf(who,day,S[j]).some(locked),q=qty(c),v=off?0:riceOf(who,lock?day:src[j],S[j]).reduce((a,e)=>a+e.v,0);c.disabled=q.disabled=off||lock;c.checked=v>0;q.value=v||''})}
 document.addEventListener('change',ev=>{if(tab!='cook')return;const t=ev.target;
  if(t.id=='date')fillRice();
  if(t.dataset.rall!==undefined)document.querySelectorAll(`[data-c][data-s="${t.dataset.rall}"]:not(:disabled)`).forEach(c=>{c.checked=t.checked;qty(c).value=t.checked?(qty(c).value||1):''});
