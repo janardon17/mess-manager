@@ -29,7 +29,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 </style></head><body><main>
 <h1><input id="mess" maxlength="60" placeholder="মেসের নাম লিখুন ✎" aria-label="মেসের নাম" style="font:inherit;color:inherit;border:0;background:transparent;margin:0;padding:0"></h1>
 <p><small id="who_"></small> <button id="out" hidden>লগআউট</button></p>
-<details id="loginbox" class="box"><summary>ম্যানেজার লগইন</summary><input id="em" type="email" placeholder="ইমেইল"><input id="pa" type="password" placeholder="পাসওয়ার্ড"><button class="go" id="in">লগইন</button></details>
+<details id="loginbox" class="box"><summary>ম্যানেজার লগইন</summary><input id="em" type="email" placeholder="ইমেইল"><input id="pa" type="password" placeholder="পাসওয়ার্ড"><button class="go" id="in">লগইন</button> <button id="forgot">পাসওয়ার্ড ভুলে গেছি</button><p id="fmsg" role="status"></p></details>
 <p><label>কোন মাস<input type="month" id="month"></label></p>
 <h2>মাসের মোট হিসাব</h2><div class="box" id="sum"></div>
 <p><button class="go" id="pdf">সবার হিসাবের PDF</button> <span id="pmsg" role="status"></span></p>
@@ -43,7 +43,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p id="msg" role="status"></p>
 <h2>খাতার এন্ট্রি</h2><div class="box" id="log"></div>
 <h2>সব তথ্য রিসেট</h2><div class="box"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="off" aria-label="রিসেট পাসওয়ার্ড"><button id="reset">রিসেট</button><p id="rmsg" role="status"></p></div>
-<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৭</small></p>
+<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৮</small></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -320,6 +320,9 @@ draw();form();
  auth.onAuthStateChanged(u=>{$('who_').textContent=u?'লগইন: '+u.email:'শুধু দেখছেন';$('out').hidden=!u;$('loginbox').hidden=!!u});
  $('in').addEventListener('click',async()=>{try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pa').value);$('pa').value='';say('লগইন হয়েছে।')}catch(x){say('ইমেইল বা পাসওয়ার্ড ভুল।')}});
  $('out').addEventListener('click',()=>auth.signOut());
+ $('forgot').addEventListener('click',async()=>{const m=$('em').value.trim();
+  if(!m){$('fmsg').textContent='আগে উপরে ম্যানেজারের ইমেইল লিখুন।';return}
+  try{await auth.sendPasswordResetEmail(m);$('fmsg').textContent='এই ইমেইলে অ্যাকাউন্ট থাকলে রিসেট লিংক যাবে। Inbox ও Spam দেখুন।'}catch(x){$('fmsg').textContent='পাঠানো যায়নি। ইমেইল ও ইন্টারনেট দেখুন।'}});
  if(!db){say('সার্ভারে যুক্ত হওয়া যায়নি। Claude অ্যাকাউন্টে সাইন ইন করে খুলুন।');return}
  const fail=()=>say('হিসাব লোড করা যায়নি। পাতাটি আবার খুলুন।');
  db.doc('meta/members').onSnapshot(s=>{
