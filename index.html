@@ -32,7 +32,9 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p><small id="today"></small> · <small id="who_"></small> <button id="out" hidden>লগআউট</button></p>
 <details id="loginbox" class="box"><summary>ম্যানেজার লগইন</summary><input id="em" type="email" placeholder="ইমেইল"><input id="pa" type="password" placeholder="পাসওয়ার্ড"><button class="go" id="in">লগইন</button> <button id="forgot">পাসওয়ার্ড ভুলে গেছি</button><p id="fmsg" role="status"></p></details>
 <p><label>কোন মাস<input type="month" id="month"></label></p>
+<p><label>এই মাসের ম্যানেজার<select id="mgr"></select></label></p>
 <h2>মাসের মোট হিসাব</h2><div class="box" id="sum"></div>
+<details class="tbl"><summary>অন্যান্য খরচের বিবরণ</summary><div class="box" id="others"></div></details>
 <p><button class="go" id="pdf">সবার হিসাবের PDF</button> <span id="pmsg" role="status"></span></p>
 <h2>সদস্যদের হিসাব</h2><select id="pm" aria-label="টাকার হিসাবের সদস্য"></select><div class="box" id="people"></div>
 <h2>চালের হিসাব</h2><div class="box" id="rice"></div><select id="rm" aria-label="চালের হিসাবের সদস্য"></select><div class="box" id="rone"></div>
@@ -44,7 +46,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p id="msg" role="status"></p>
 <h2>খাতার এন্ট্রি</h2><div class="box" id="log"></div>
 <h2>সব তথ্য রিসেট</h2><div class="box"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="off" aria-label="রিসেট পাসওয়ার্ড"><button id="reset">রিসেট</button><p id="rmsg" role="status"></p></div>
-<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৯</small></p>
+<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ১০</small></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -61,7 +63,7 @@ const firebaseConfig={
 const KEY='mess-khata';
 let d={m:[],e:[]},db=null,busy=false,byMonth={},got={m:false,e:false},old=null;
 try{old=JSON.parse(localStorage.getItem('mess-khata'))}catch(x){}
-const T={member:'সদস্য',meal:'মিল',guest:'গেস্ট মিল',off:'মিল চালু/বন্ধ',bazar:'বাজার',dep:'জমা',other:'অন্যান্য খরচ',rice:'চাল জমা',cook:'চাল রান্না'};
+const T={member:'সদস্য',meal:'মিল',guest:'গেস্ট মিল',off:'মিল চালু/বন্ধ',bazar:'বাজার',dep:'জমা',other:'অন্যান্য খরচ',rice:'চাল জমা',cook:'চাল রান্না',extra:'অতিরিক্ত চাল'};
 let tab='meal';
 const $=i=>document.getElementById(i);
 const n=v=>(Math.round(v*100)/100).toLocaleString('bn-BD');
@@ -88,7 +90,7 @@ function calc(){
  const guests=M.filter(e=>e.t=='guest'||e.t=='extra'),gst={},extra={};
  guests.forEach(e=>{const g=+e.g||0;bill[e.who]=(bill[e.who]||0)+charge(e.f)*g;gst[e.who]=(gst[e.who]||0)+g;
   for(let i=0;i<3;i++)if(e.f[i]=='1'){count[i]+=g;eat[e.date+i]=(eat[e.date+i]||0)+g}
-  if(+e.x)extra[e.date+e.f.indexOf('1')]=(extra[e.date+e.f.indexOf('1')]||0)+(+e.x)});
+  if(+e.x&&!e.add)extra[e.date+e.f.indexOf('1')]=(extra[e.date+e.f.indexOf('1')]||0)+(+e.x)});
  const pool={};
  M.filter(e=>e.t=='cook').forEach(e=>{const i=S.indexOf(e.s);if(i<0)return;cook[i]+=e.v;cookDay[e.date+i]=(cookDay[e.date+i]||0)+e.v;
   if(!e.who)pool[e.date+i]=(pool[e.date+i]||0)+e.v});
@@ -97,7 +99,8 @@ function calc(){
   for(let i=0;i<3;i++)if(e.f[i]=='1')ate[e.who][i]+=g*share(e.date+i);
   if(+e.x)ate[e.who][e.f.indexOf('1')]+=+e.x});
  M.filter(e=>e.t=='cook'&&e.who).forEach(e=>{const i=S.indexOf(e.s);if(i>=0)(ate[e.who]??=[0,0,0])[i]+=e.v});
- return{M,meals,baz,oth,got,used,count,cook,eat,cookDay,bill,cnt,gst,ate,tk,pot,all};
+ const more=M.filter(e=>e.t=='extra'&&e.add),moreSum=more.reduce((a,e)=>a+(+e.x||0),0);
+ return{M,meals,baz,oth,got,used:used+moreSum,count,cook,eat,cookDay,bill,cnt,gst,ate,tk,pot,all};
 }
 const paidBy=p=>sum('dep',p)+sum('bazar',p)+sum('other',p);
 function carry(){
@@ -127,20 +130,23 @@ function draw(){
   const c=cnt[p]||[0,0,0],paid=sum('dep',p)+sum('bazar',p)+sum('other',p),cost=(bill[p]||0)+(now.all.includes(p)?oth/now.all.length:0),prev=old0.money[p]||0,b=prev+paid-cost;
   return row(`<b>${esc(p)}</b><br><small>${S.map((x,i)=>x+' '+n(c[i])).join(', ')}<br>গেস্ট ${n(gst[p]||0)} জন<br>আগের জের: ${jer(prev)}<br>খরচ ${n(cost)}, দিয়েছে ${n(paid)}</small>`,`<span class="${b<0?'minus':'plus'}">${b<0?'দেবে':'পাবে'} ${n(Math.abs(b))}</span>`)
  }).join('')||(all.length?'উপরে নাম বেছে নিলে হিসাব দেখাবে।':'আগে সদস্যদের নাম যোগ করুন।');
- $('rice').innerHTML=row('মোট জমা',pot(got))+S.map((x,i)=>row(x+'ে রান্না',pot(cook[i]))).join('')+row('মজুদ আছে','<b>'+pot(old0.stock+got-used)+'</b>'); $('rone').innerHTML=all.filter(p=>p==$('rm').value).map(p=>{const g=sum('rice',p),a=ate[p]||[0,0,0],prev=old0.rice[p]||0,r=prev+g-a[0]-a[1]-a[2];return row(`<b>${esc(p)}</b><br><small>দিয়েছে ${pot(g)}<br>আগের জের: ${jer(prev)} পট<br>খেয়েছে: ${S.map((x,i)=>x+' '+n(a[i])).join(', ')}</small>`,`<span class="${r<0?'minus':'plus'}">${r<0?'দেবে':'বাড়তি'} ${pot(Math.abs(r))}</span>`)}).join('')||'নাম বেছে নিলে তার চালের হিসাব দেখাবে।';
+ $('rice').innerHTML=row('মোট জমা',pot(got))+S.map((x,i)=>row(x+'ে রান্না',pot(cook[i]))).join('')+row('অতিরিক্ত চাল',pot(sum('extra')))+row('মজুদ আছে','<b>'+pot(old0.stock+got-used)+'</b>'); $('rone').innerHTML=all.filter(p=>p==$('rm').value).map(p=>{const g=sum('rice',p),a=ate[p]||[0,0,0],prev=old0.rice[p]||0,r=prev+g-a[0]-a[1]-a[2];return row(`<b>${esc(p)}</b><br><small>দিয়েছে ${pot(g)}<br>আগের জের: ${jer(prev)} পট<br>খেয়েছে: ${S.map((x,i)=>x+' '+n(a[i])).join(', ')}</small>`,`<span class="${r<0?'minus':'plus'}">${r<0?'দেবে':'বাড়তি'} ${pot(Math.abs(r))}</span>`)}).join('')||'নাম বেছে নিলে তার চালের হিসাব দেখাবে।';
  const [y,mo]=month.split('-').map(Number),ds=Array.from({length:new Date(y,mo,0).getDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
  const look={};meals.forEach(e=>look[e.date+'|'+e.who]=e.f);
  const td=v=>`<td>${v?v:''}</td>`,line=(name,f,t)=>`<tr><th>${name}</th>`+ds.map(x=>td(f(x))).join('')+td(t)+'</tr>';
  const daily=t=>x=>{const v=M.filter(e=>e.t==t&&e.date==x).reduce((a,e)=>a+e.v,0);return v?n(v):''};
  $('sheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}<br><small>${wd(x).replace('বার','')}</small></th>`).join('')+'<th>মিল টাকা</th></tr>'
-  +all.map(p=>line(esc(p),x=>SH.filter((_,i)=>look[x+'|'+p]?.[i]=='1').join(' '),n(bill[p]||0))).join('')
+  +all.map(p=>line(esc(p),x=>SH.filter((_,i)=>look[x+'|'+p]?.[i]=='1').join(' ')||(isOff(p,x)?'অফ':''),n(bill[p]||0))).join('')
   +S.map((v,i)=>line(v+'ের মিল',x=>eat[x+i]?n(eat[x+i]):'',n(count[i]))).join('')
   +line('বাজার ৳',daily('bazar'),n(baz))+'</table>';
  const mine=(p,x)=>S.map((v,i)=>{const q=M.filter(e=>e.t=='cook'&&e.who===p&&e.date==x&&e.s==v).reduce((a,e)=>a+e.v,0);return q?SH[i]+n(q):''}).filter(Boolean).join(' ');
  $('rsheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত (পট)</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}<br><small>${wd(x).replace('বার','')}</small></th>`).join('')+'<th>মোট পট</th></tr>'
-  +all.map(p=>line(esc(p),x=>mine(p,x),n((ate[p]||[0,0,0]).reduce((a,b)=>a+b,0)))).join('')
+  +all.map(p=>line(esc(p),x=>mine(p,x)||(isOff(p,x)?'অফ':''),n((ate[p]||[0,0,0]).reduce((a,b)=>a+b,0)))).join('')
   +S.map((v,i)=>line(v+'ের চাল',x=>cookDay[x+i]?n(cookDay[x+i]):'',n(cook[i]))).join('')
-  +line('মোট রান্না',daily('cook'),n(used))+line('চাল জমা',daily('rice'),n(got))+'</table>';
+  +line('অতিরিক্ত চাল',daily('extra'),n(sum('extra')))+line('মোট রান্না',daily('cook'),n(sum('cook')))+line('চাল জমা',daily('rice'),n(got))+'</table>';
+ const ol=M.filter(e=>e.t=='other').sort((a,b)=>a.date.localeCompare(b.date));
+ $('others').innerHTML=ol.length?ol.map(e=>row(`${esc(e.note||'বিবরণ নেই')}<br><small>${esc(fmt(e.date))} · ${esc(e.who||'মেস ফান্ড')}</small>`,n(e.v)+' টাকা')).join('')+row('<b>মোট</b>','<b>'+n(oth)+' টাকা</b>'):'এই মাসে অন্যান্য খরচ নেই।';
+ {const x=$('mgr'),h='<option value="">ঠিক করা হয়নি</option>'+d.m.map(p=>`<option>${esc(p)}</option>`).join('');if(x.dataset.h!==h){x.innerHTML=h;x.dataset.h=h}x.value=(d.mgr||{})[month]||''}
  $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)?'':row(`${esc(fmt(e.date))} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
  $('tabs').innerHTML=Object.keys(T).map(k=>`<button data-tab="${k}" aria-pressed="${k==tab}">${T[k]}</button>`).join('');
 }
@@ -160,18 +166,19 @@ document.addEventListener('change',ev=>{if(tab!='cook')return;const t=ev.target;
  if(t.dataset.c!==undefined)qty(t).value=t.checked?(qty(t).value||1):''});
 document.addEventListener('input',ev=>{const k=ev.target.dataset.q;if(k)box(k).checked=+ev.target.value>0});
 function form(){
- if(tab=='off'){$('form').innerHTML=`<label>কোন তারিখ থেকে কার্যকর<input type="date" id="od" value="${local()}"></label>`+(d.m.map((p,i)=>{const o=(d.off||[]).find(o=>o.who===p&&!o.to);return row(esc(p)+(o?`<br><small class="minus">বন্ধ: ${esc(fmt(o.from))} থেকে</small>`:'<br><small class="plus">চালু</small>'),`<button data-off="${i}">${o?'চালু করুন':'বন্ধ করুন'}</button>`)}).join('')||'আগে সদস্য যোগ করুন।');return}
+ if(tab=='off'){$('form').innerHTML=`<p><button class="go" data-offall="1">সবার মিল বন্ধ</button> <button data-offall="0">সবার মিল চালু</button></p><label>কোন তারিখ থেকে কার্যকর<input type="date" id="od" value="${local()}"></label>`+(d.m.map((p,i)=>{const o=(d.off||[]).find(o=>o.who===p&&!o.to);return row(esc(p)+(o?`<br><small class="minus">বন্ধ: ${esc(fmt(o.from))} থেকে</small>`:'<br><small class="plus">চালু</small>'),`<button data-off="${i}">${o?'চালু করুন':'বন্ধ করুন'}</button>`)}).join('')||'আগে সদস্য যোগ করুন।');return}
  if(tab=='member'){$('form').innerHTML='<label>নাম (প্রতি লাইনে একজন, একসাথে ৪০ জনও দিতে পারেন)<textarea id="name" rows="8"></textarea></label><button class="go" id="add">যোগ করুন</button><h2>সদস্য বাদ দিন</h2>'+(d.m.map((p,i)=>row(esc(p),`<button data-edit="${i}">নাম বদলান</button> <button data-rm="${i}">বাদ দিন</button>`)).join('')||'এখনো কোনো সদস্য নেই।');return}
  if(tab=='meal'){const day=local().startsWith(month)?local():month+'-01';
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><div class="row"><b>সবাই</b>${boxes(i=>`data-all="${i}"`)}</div>`+d.m.map((p,i)=>`<div class="row"><span>${n(i+1)}. ${esc(p)}</span>${boxes(j=>`data-m="${i}" data-s="${j}"`)}</div>`).join('')+'<button class="go" id="add">এই দিনের মিল সেভ করুন</button>';fill();return}
  if(tab=='guest'){const day=local().startsWith(month)?local():month+'-01';
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><label>কার গেস্ট<select id="who">${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>গেস্ট কয়জন<input type="number" id="g" min="0" step="1"></label><div class="row"><span>কোন বেলা</span>${boxes(i=>`data-g="${i}"`)}</div><button class="go" id="add">লিখে রাখুন</button>`;return}
  if(tab=='extra'){const day=local().startsWith(month)?local():month+'-01';
-  $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><label>কে বাড়তি চাল নিল<select id="who">${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>কোন বেলা<select id="ses">${S.map(x=>`<option>${x}</option>`).join('')}</select></label><label>কত পট<input type="number" id="v" min="0" step="any" inputmode="decimal"></label><button class="go" id="add">লিখে রাখুন</button>`;return}
+  $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><label>কে অতিরিক্ত চাল নিল<select id="who">${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>কোন বেলা<select id="ses">${S.map(x=>`<option>${x}</option>`).join('')}</select></label><label>কত পট<input type="number" id="v" min="0" step="any" inputmode="decimal"></label><button class="go" id="add">লিখে রাখুন</button>`;return}
  if(tab=='cook'){const day=local().startsWith(month)?local():month+'-01';
   const cells=i=>'<span class="pots">'+S.map((x,j)=>`<label><input type="checkbox" data-c="${i}" data-s="${j}"> ${x}</label><input type="number" min="0" step="any" inputmode="decimal" data-q="${i}-${j}" aria-label="${x} কত পট">`).join('')+'</span>';
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><small>টিক দিলে ১ পট। বেশি খেলে পাশের সংখ্যা বদলান।</small><div class="row"><b>সবাই</b>${boxes(j=>`data-rall="${j}"`)}</div>`+d.m.map((p,i)=>`<div class="row man"><b>${n(i+1)}. ${esc(p)}</b>${cells(i)}</div>`).join('')+'<button class="go" id="add">এই দিনের চাল সেভ করুন</button>';fillRice();return}
  const fund=tab=='bazar'||tab=='other';
+ if(tab=='bazar')setTimeout(()=>{if(tab=='bazar'){fillBazar();dates()}});
  const today=local().startsWith(month)?local():month+'-01';
  $('form').innerHTML=`${tab=='cook'?'<label>কোন বেলা<select id="ses">'+S.map(x=>`<option>${x}</option>`).join('')+'</select></label>':''}<label>তারিখ<input type="date" id="date" max="${local()}" value="${today}"></label><label ${tab=='cook'?'hidden':''}>${fund?'টাকা কে দিল':'সদস্য'}<select id="who">${fund?'<option value="">মেস ফান্ড</option>':''}${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>${tab=='meal'?'কয়টা মিল':tab=='rice'||tab=='cook'?'কত পট চাল':'কত টাকা'}<input type="number" id="v" min="0" step="any" inputmode="decimal"></label>${fund?'<label>বিবরণ<input id="note"></label>':''}<button class="go" id="add">লিখে রাখুন</button>`;
 }
@@ -183,18 +190,23 @@ document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return;
  if(b.dataset.edit){const i=b.dataset.edit;b.closest('.row').innerHTML=`<input data-new="${i}" value="${esc(d.m[i]).replace(/"/g,'&quot;')}" aria-label="নতুন নাম"><button data-save="${i}">সেভ</button>`;return}
  if(b.dataset.tab){tab=b.dataset.tab;say('');draw();form();return}
- if(!b.dataset.del&&!b.dataset.rm&&!b.dataset.off&&!b.dataset.save&&b.id!='add'&&b.id!='import')return;
+ if(!b.dataset.del&&!b.dataset.rm&&!b.dataset.off&&!b.dataset.save&&!b.dataset.offall&&b.id!='add'&&b.id!='import')return;
  if(b.dataset.rm&&!b.dataset.sure){b.dataset.sure=1;b.textContent='নিশ্চিত? আবার চাপুন';return}
  if(!db||!got.m||!got.e){say('সার্ভারের হিসাব এখনো লোড হয়নি।');return}
  if(busy)return;
  let job,done=()=>{};
- if(b.dataset.save){
+ if(b.dataset.offall){
+  const day=$('od').value,list=d.off||[];if(!day){say('তারিখ দিন।');return}
+  const next=b.dataset.offall=='1'?[...list,...d.m.filter(p=>!list.some(o=>o.who===p&&!o.to)).map(who=>({who,from:day,to:'',ts:Date.now()}))]
+   :list.flatMap(o=>o.to?[o]:day>o.from?[{...o,to:day}]:locked(o)?[o]:[]);
+  job=()=>db.doc('meta/off').set({list:next});
+ }else if(b.dataset.save){
   const i=b.dataset.save,from=d.m[i],to=document.querySelector(`[data-new="${i}"]`).value.trim();
   if(!to||to===from){say('নতুন নাম লিখুন।');return}
   if(d.m.includes(to)||d.e.some(e=>e.who===to)){say('এই নাম আগে থেকেই আছে।');return}
   job=()=>{const w=db.batch(),ren=x=>x.who===from?{...x,who:to}:x;
    for(const k in byMonth)if(byMonth[k].some(e=>e.who===from))w.set(db.doc('months/'+k),{e:byMonth[k].map(ren)});
-   w.set(db.doc('meta/members'),{list:d.m.map(p=>p===from?to:p)});w.set(db.doc('meta/off'),{list:(d.off||[]).map(ren)});return w.commit()};
+   w.set(db.doc('meta/members'),{list:d.m.map(p=>p===from?to:p)});w.set(db.doc('meta/off'),{list:(d.off||[]).map(ren)});w.set(db.doc('meta/managers'),{map:Object.fromEntries(Object.entries(d.mgr||{}).map(([m,p])=>[m,p===from?to:p]))});return w.commit()};
  }else if(b.dataset.off){
   const who=d.m[b.dataset.off],day=$('od').value,list=d.off||[];
   if(!day){say('তারিখ দিন।');return}
@@ -233,7 +245,7 @@ document.addEventListener('click',async ev=>{
  }else if(tab=='extra'){
   const date=$('date').value,who=$('who').value,x=+$('v').value;
   if(!date||!who||!(x>0)){say('তারিখ, সদস্য আর কত পট তা দিন।');return}
-  const e={ts:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:'extra',date,who,x,v:x,f:S.map(n=>n==$('ses').value?'1':'0').join('')},k=part(date);
+  const e={ts:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:'extra',add:1,date,who,x,v:x,f:S.map(n=>n==$('ses').value?'1':'0').join('')},k=part(date);
   job=()=>putMonth(k,[...month_(k),e]);
   done=()=>{if($('v'))$('v').value=''};
  }else if(tab=='cook'){
@@ -291,7 +303,7 @@ $('reset').addEventListener('click',async()=>{
   else if(await hash(v)!==pass){armed=false;passUi();rsay('পাসওয়ার্ড ভুল।')}
   else if(!armed){armed=true;$('reset').textContent='নিশ্চিত? আবার চাপুন';rsay('সদস্যসহ সব তথ্য চিরতরে মুছে যাবে।')}
   else{for(const k of Object.keys(byMonth))await putMonth(k,[]);
-   await db.doc('meta/members').set({list:[]});await db.doc('meta/off').set({list:[]});await db.doc('meta/name').set({name:''});
+   await db.doc('meta/members').set({list:[]});await db.doc('meta/off').set({list:[]});await db.doc('meta/managers').set({map:{}});await db.doc('meta/name').set({name:''});
    armed=false;$('pw').value='';passUi();rsay('সব তথ্য মুছে গেছে।')}
  }catch(x){rsay('কাজটি হয়নি। অনুমতি বা ইন্টারনেট দেখুন।')}
  busy=false;
@@ -326,6 +338,13 @@ function dates(){document.querySelectorAll('input[type=date]').forEach(x=>{let t
 if(window.MutationObserver)new MutationObserver(dates).observe($('form'),{childList:true,subtree:true});
 document.addEventListener('input',dates);document.addEventListener('change',dates);
 $('today').textContent='আজ: '+fmt(local());
+$('mgr').addEventListener('change',async()=>{
+ if(!db||!got.m){say('হিসাব এখনো লোড হয়নি।');return}
+ try{await db.doc('meta/managers').set({map:{...(d.mgr||{}),[month]:$('mgr').value}});say('ম্যানেজার সেভ হয়েছে।')}catch(x){say('সেভ হয়নি। লগইন করুন।');draw()}});
+function fillBazar(){const day=$('date').value,es=d.e.filter(e=>e.date==day);
+ const meal=es.reduce((a,e)=>a+(e.t=='meal'&&e.f?charge(e.f):e.t=='guest'?charge(e.f)*(+e.g||0):0),0),done=es.filter(e=>e.t=='bazar').reduce((a,e)=>a+e.v,0);
+ $('v').value=Math.max(0,meal-done)||''}
+document.addEventListener('change',ev=>{if(tab=='bazar'&&ev.target.id=='date')fillBazar()});
 $('month').max=month;$('month').value=month;
 $('month').addEventListener('change',ev=>{if(ev.target.value&&ev.target.value<=local().slice(0,7)){month=ev.target.value;draw();form()}});
 draw();form();
@@ -347,6 +366,7 @@ draw();form();
  },fail);
  db.doc('meta/name').onSnapshot(s=>{nameDoc=s.exists?s.data():null;if(document.activeElement!==$('mess'))$('mess').value=s.exists?String(s.data().name||''):''},fail);
  db.doc('meta/pass').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;pass=s.exists?s.data().h:'';passUi()},fail);
+ db.doc('meta/managers').onSnapshot(s=>{d.mgr=s.exists&&s.data().map||{};draw()},fail);
  db.doc('meta/off').onSnapshot(s=>{d.off=s.exists&&s.data().list||[];draw();if(tab=='off'||tab=='meal')form()},fail);
  db.collection('months').onSnapshot(s=>{
   byMonth={};s.docs.forEach(x=>byMonth[x.id]=(x.data().e||[]).map(e=>({...e,v:Number(e.v)||0,date:String(e.date)})));
