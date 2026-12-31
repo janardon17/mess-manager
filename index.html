@@ -46,7 +46,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p id="msg" role="status"></p>
 <h2>খাতার এন্ট্রি</h2><div class="box" id="log"></div>
 <h2>সব তথ্য রিসেট</h2><div class="box"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="off" aria-label="রিসেট পাসওয়ার্ড"><button id="reset">রিসেট</button><p id="rmsg" role="status"></p></div>
-<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ১০</small></p>
+<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ১১</small></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -85,7 +85,7 @@ function calc(){
  const all=[...new Set([...d.m,...M.filter(e=>e.who).map(e=>e.who)])];
  const tk=v=>n(v)+' টাকা',pot=v=>n(v)+' পট';
  const count=[0,0,0],cook=[0,0,0],eat={},ate={},bill={},cnt={},cookDay={};
- meals.forEach(e=>{bill[e.who]=(bill[e.who]||0)+charge(e.f);cnt[e.who]??=[0,0,0];
+ meals.forEach(e=>{bill[e.who]=(bill[e.who]||0)+(e.who===(d.mgr||{})[month]?0:charge(e.f));cnt[e.who]??=[0,0,0];
   for(let i=0;i<3;i++)if(e.f[i]=='1'){count[i]++;cnt[e.who][i]++;eat[e.date+i]=(eat[e.date+i]||0)+1}});
  const guests=M.filter(e=>e.t=='guest'||e.t=='extra'),gst={},extra={};
  guests.forEach(e=>{const g=+e.g||0;bill[e.who]=(bill[e.who]||0)+charge(e.f)*g;gst[e.who]=(gst[e.who]||0)+g;
@@ -128,7 +128,7 @@ function draw(){
  report=all.map(p=>{const pv=old0.money[p]||0,paid=paidBy(p),cost=(bill[p]||0)+(now.all.includes(p)?oth/now.all.length:0),rp=old0.rice[p]||0,g=sum('rice',p),ae=(ate[p]||[0,0,0]).reduce((a,b)=>a+b,0);return[p,pv,paid,cost,pv+paid-cost,rp,g,ae,rp+g-ae]});
  $('people').innerHTML=all.filter(p=>p==$('pm').value).map(p=>{
   const c=cnt[p]||[0,0,0],paid=sum('dep',p)+sum('bazar',p)+sum('other',p),cost=(bill[p]||0)+(now.all.includes(p)?oth/now.all.length:0),prev=old0.money[p]||0,b=prev+paid-cost;
-  return row(`<b>${esc(p)}</b><br><small>${S.map((x,i)=>x+' '+n(c[i])).join(', ')}<br>গেস্ট ${n(gst[p]||0)} জন<br>আগের জের: ${jer(prev)}<br>খরচ ${n(cost)}, দিয়েছে ${n(paid)}</small>`,`<span class="${b<0?'minus':'plus'}">${b<0?'দেবে':'পাবে'} ${n(Math.abs(b))}</span>`)
+  return row(`<b>${esc(p)}</b><br><small>${S.map((x,i)=>x+' '+n(c[i])).join(', ')}<br>গেস্ট ${n(gst[p]||0)} জন<br>${(d.mgr||{})[month]===p?'ম্যানেজার: মিল ফ্রি<br>':''}আগের জের: ${jer(prev)}<br>খরচ ${n(cost)}, দিয়েছে ${n(paid)}</small>`,`<span class="${b<0?'minus':'plus'}">${b<0?'দেবে':'পাবে'} ${n(Math.abs(b))}</span>`)
  }).join('')||(all.length?'উপরে নাম বেছে নিলে হিসাব দেখাবে।':'আগে সদস্যদের নাম যোগ করুন।');
  $('rice').innerHTML=row('মোট জমা',pot(got))+S.map((x,i)=>row(x+'ে রান্না',pot(cook[i]))).join('')+row('অতিরিক্ত চাল',pot(sum('extra')))+row('মজুদ আছে','<b>'+pot(old0.stock+got-used)+'</b>'); $('rone').innerHTML=all.filter(p=>p==$('rm').value).map(p=>{const g=sum('rice',p),a=ate[p]||[0,0,0],prev=old0.rice[p]||0,r=prev+g-a[0]-a[1]-a[2];return row(`<b>${esc(p)}</b><br><small>দিয়েছে ${pot(g)}<br>আগের জের: ${jer(prev)} পট<br>খেয়েছে: ${S.map((x,i)=>x+' '+n(a[i])).join(', ')}</small>`,`<span class="${r<0?'minus':'plus'}">${r<0?'দেবে':'বাড়তি'} ${pot(Math.abs(r))}</span>`)}).join('')||'নাম বেছে নিলে তার চালের হিসাব দেখাবে।';
  const [y,mo]=month.split('-').map(Number),ds=Array.from({length:new Date(y,mo,0).getDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
@@ -147,7 +147,7 @@ function draw(){
  const ol=M.filter(e=>e.t=='other').sort((a,b)=>a.date.localeCompare(b.date));
  $('others').innerHTML=ol.length?ol.map(e=>row(`${esc(e.note||'বিবরণ নেই')}<br><small>${esc(fmt(e.date))} · ${esc(e.who||'মেস ফান্ড')}</small>`,n(e.v)+' টাকা')).join('')+row('<b>মোট</b>','<b>'+n(oth)+' টাকা</b>'):'এই মাসে অন্যান্য খরচ নেই।';
  {const x=$('mgr'),h='<option value="">ঠিক করা হয়নি</option>'+d.m.map(p=>`<option>${esc(p)}</option>`).join('');if(x.dataset.h!==h){x.innerHTML=h;x.dataset.h=h}x.value=(d.mgr||{})[month]||''}
- $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)?'':row(`${esc(fmt(e.date))} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
+ $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)||(e.t=='extra'&&e.add)?'':row(`${esc(fmt(e.date))} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
  $('tabs').innerHTML=Object.keys(T).map(k=>`<button data-tab="${k}" aria-pressed="${k==tab}">${T[k]}</button>`).join('');
 }
 function srcDay(day,has){if(d.e.some(e=>e.date===day&&has(e)))return day;return d.e.filter(e=>e.date<day&&has(e)).map(e=>e.date).sort().pop()}
@@ -156,11 +156,12 @@ document.addEventListener('change',ev=>{if(tab!='meal')return;const a=ev.target.
  if(a!==undefined)document.querySelectorAll(`[data-m][data-s="${a}"]:not(:disabled)`).forEach(x=>x.checked=ev.target.checked);
  if(ev.target.id=='date')fill()});
 const boxes=attr=>'<span class="chk">'+S.map((x,i)=>`<label><input type="checkbox" ${attr(i)}> ${x}</label> `).join('')+'</span>';
-const riceOf=(who,day,ses)=>d.e.filter(e=>e.t=='cook'&&e.who===who&&e.date==day&&e.s==ses);
+const sesOf=e=>e.t=='extra'?S[e.f.indexOf('1')]:e.s;
+const riceOf=(who,day,ses)=>d.e.filter(e=>e.t==tab&&(e.t=='cook'||e.add)&&e.who===who&&e.date==day&&sesOf(e)==ses);
 const box=k=>{const[i,j]=k.split('-');return document.querySelector(`[data-c="${i}"][data-s="${j}"]`)};
 const qty=c=>document.querySelector(`[data-q="${c.dataset.c}-${c.dataset.s}"]`);
-function fillRice(){const day=$('date').value,src=S.map(x=>srcDay(day,e=>e.t=='cook'&&e.who&&e.s==x));document.querySelectorAll('[data-c]').forEach(c=>{const who=d.m[c.dataset.c],j=+c.dataset.s,off=isOff(who,day),lock=riceOf(who,day,S[j]).some(locked),q=qty(c),v=off?0:riceOf(who,lock?day:src[j],S[j]).reduce((a,e)=>a+e.v,0);c.disabled=q.disabled=off||lock;c.checked=v>0;q.value=v||''})}
-document.addEventListener('change',ev=>{if(tab!='cook')return;const t=ev.target;
+function fillRice(){const day=$('date').value,src=S.map(x=>srcDay(day,e=>e.t=='cook'&&e.who&&e.s==x));document.querySelectorAll('[data-c]').forEach(c=>{const who=d.m[c.dataset.c],j=+c.dataset.s,off=tab!='extra'&&isOff(who,day),lock=riceOf(who,day,S[j]).some(locked),q=qty(c),v=off?0:riceOf(who,lock||tab=='extra'?day:src[j],S[j]).reduce((a,e)=>a+e.v,0);c.disabled=q.disabled=off||lock;c.checked=v>0;q.value=v||''})}
+document.addEventListener('change',ev=>{if(tab!='cook'&&tab!='extra')return;const t=ev.target;
  if(t.id=='date')fillRice();
  if(t.dataset.rall!==undefined)document.querySelectorAll(`[data-c][data-s="${t.dataset.rall}"]:not(:disabled)`).forEach(c=>{c.checked=t.checked;qty(c).value=t.checked?(qty(c).value||1):''});
  if(t.dataset.c!==undefined)qty(t).value=t.checked?(qty(t).value||1):''});
@@ -172,11 +173,9 @@ function form(){
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><div class="row"><b>সবাই</b>${boxes(i=>`data-all="${i}"`)}</div>`+d.m.map((p,i)=>`<div class="row"><span>${n(i+1)}. ${esc(p)}</span>${boxes(j=>`data-m="${i}" data-s="${j}"`)}</div>`).join('')+'<button class="go" id="add">এই দিনের মিল সেভ করুন</button>';fill();return}
  if(tab=='guest'){const day=local().startsWith(month)?local():month+'-01';
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><label>কার গেস্ট<select id="who">${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>গেস্ট কয়জন<input type="number" id="g" min="0" step="1"></label><div class="row"><span>কোন বেলা</span>${boxes(i=>`data-g="${i}"`)}</div><button class="go" id="add">লিখে রাখুন</button>`;return}
- if(tab=='extra'){const day=local().startsWith(month)?local():month+'-01';
-  $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><label>কে অতিরিক্ত চাল নিল<select id="who">${d.m.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>কোন বেলা<select id="ses">${S.map(x=>`<option>${x}</option>`).join('')}</select></label><label>কত পট<input type="number" id="v" min="0" step="any" inputmode="decimal"></label><button class="go" id="add">লিখে রাখুন</button>`;return}
- if(tab=='cook'){const day=local().startsWith(month)?local():month+'-01';
+ if(tab=='cook'||tab=='extra'){const day=local().startsWith(month)?local():month+'-01';
   const cells=i=>'<span class="pots">'+S.map((x,j)=>`<label><input type="checkbox" data-c="${i}" data-s="${j}"> ${x}</label><input type="number" min="0" step="any" inputmode="decimal" data-q="${i}-${j}" aria-label="${x} কত পট">`).join('')+'</span>';
-  $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><small>টিক দিলে ১ পট। বেশি খেলে পাশের সংখ্যা বদলান।</small><div class="row"><b>সবাই</b>${boxes(j=>`data-rall="${j}"`)}</div>`+d.m.map((p,i)=>`<div class="row man"><b>${n(i+1)}. ${esc(p)}</b>${cells(i)}</div>`).join('')+'<button class="go" id="add">এই দিনের চাল সেভ করুন</button>';fillRice();return}
+  $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><small>টিক দিলে ১ পট। বেশি খেলে পাশের সংখ্যা বদলান।</small><div class="row"><b>সবাই</b>${boxes(j=>`data-rall="${j}"`)}</div>`+d.m.map((p,i)=>`<div class="row man"><b>${n(i+1)}. ${esc(p)}</b>${cells(i)}</div>`).join('')+'<button class="go" id="add">'+(tab=='extra'?'অতিরিক্ত চাল সেভ করুন':'এই দিনের চাল সেভ করুন')+'</button>';fillRice();return}
  const fund=tab=='bazar'||tab=='other';
  if(tab=='bazar')setTimeout(()=>{if(tab=='bazar'){fillBazar();dates()}});
  const today=local().startsWith(month)?local():month+'-01';
@@ -242,18 +241,13 @@ document.addEventListener('click',async ev=>{
   const e={ts:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:'guest',date,who,g,x,f,v:g},k=part(date);
   job=()=>putMonth(k,[...month_(k),e]);
   done=()=>{if($('g'))$('g').value=''};
- }else if(tab=='extra'){
-  const date=$('date').value,who=$('who').value,x=+$('v').value;
-  if(!date||!who||!(x>0)){say('তারিখ, সদস্য আর কত পট তা দিন।');return}
-  const e={ts:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:'extra',add:1,date,who,x,v:x,f:S.map(n=>n==$('ses').value?'1':'0').join('')},k=part(date);
-  job=()=>putMonth(k,[...month_(k),e]);
-  done=()=>{if($('v'))$('v').value=''};
- }else if(tab=='cook'){
+ }else if(tab=='cook'||tab=='extra'){
+  const kind=tab;
   const date=$('date').value;if(!date||!d.m.length){say('তারিখ দিন ও আগে সদস্য যোগ করুন।');return}
   const open_=[...document.querySelectorAll('[data-c]:not(:disabled)')];
   if(open_.some(c=>c.checked&&!(+qty(c).value>0))){say('টিক দেওয়া ঘরে সঠিক পট দিন।');return}
-  const keys=new Set(open_.map(c=>d.m[c.dataset.c]+'|'+S[c.dataset.s])),old_=e=>e.t=='cook'&&e.date==date&&keys.has(e.who+'|'+e.s);
-  const add=open_.filter(c=>c.checked).map(c=>({ts:Date.now(),id:date+'-c'+c.dataset.s+'-'+d.m[c.dataset.c],t:'cook',date,s:S[c.dataset.s],who:d.m[c.dataset.c],v:+qty(c).value,note:''}));
+  const keys=new Set(open_.map(c=>d.m[c.dataset.c]+'|'+S[c.dataset.s])),old_=e=>e.t==kind&&(kind=='cook'||e.add)&&e.date==date&&keys.has(e.who+'|'+sesOf(e));
+  const add=open_.filter(c=>c.checked).map(c=>({ts:Date.now(),id:date+'-'+kind[0]+c.dataset.s+'-'+d.m[c.dataset.c],t:kind,date,s:S[c.dataset.s],...(kind=='extra'?{add:1,x:+qty(c).value,f:[0,1,2].map(j=>j==c.dataset.s?'1':'0').join('')}:{}),who:d.m[c.dataset.c],v:+qty(c).value,note:''}));
   const k=part(date);
   job=async()=>{await putMonth(k,[...month_(k).filter(e=>!old_(e)),...add]);
    for(const o of Object.keys(byMonth))if(o!=k&&byMonth[o].some(old_))await putMonth(o,byMonth[o].filter(e=>!old_(e)))};
@@ -340,9 +334,9 @@ document.addEventListener('input',dates);document.addEventListener('change',date
 $('today').textContent='আজ: '+fmt(local());
 $('mgr').addEventListener('change',async()=>{
  if(!db||!got.m){say('হিসাব এখনো লোড হয়নি।');return}
- try{await db.doc('meta/managers').set({map:{...(d.mgr||{}),[month]:$('mgr').value}});say('ম্যানেজার সেভ হয়েছে।')}catch(x){say('সেভ হয়নি। লগইন করুন।');draw()}});
+ try{await db.doc('meta/managers').set({map:{...(d.mgr||{}),[month]:$('mgr').value}});say('ম্যানেজার সেভ হয়েছে।');if(tab=='bazar')setTimeout(fillBazar,300)}catch(x){say('সেভ হয়নি। লগইন করুন।');draw()}});
 function fillBazar(){const day=$('date').value,es=d.e.filter(e=>e.date==day);
- const meal=es.reduce((a,e)=>a+(e.t=='meal'&&e.f?charge(e.f):e.t=='guest'?charge(e.f)*(+e.g||0):0),0),done=es.filter(e=>e.t=='bazar').reduce((a,e)=>a+e.v,0);
+ const meal=es.reduce((a,e)=>a+(e.t=='meal'&&e.f?(e.who===(d.mgr||{})[day.slice(0,7)]?0:charge(e.f)):e.t=='guest'?charge(e.f)*(+e.g||0):0),0),done=es.filter(e=>e.t=='bazar').reduce((a,e)=>a+e.v,0);
  $('v').value=Math.max(0,meal-done)||''}
 document.addEventListener('change',ev=>{if(tab=='bazar'&&ev.target.id=='date')fillBazar()});
 $('month').max=month;$('month').value=month;
@@ -370,7 +364,7 @@ draw();form();
  db.doc('meta/off').onSnapshot(s=>{d.off=s.exists&&s.data().list||[];draw();if(tab=='off'||tab=='meal')form()},fail);
  db.collection('months').onSnapshot(s=>{
   byMonth={};s.docs.forEach(x=>byMonth[x.id]=(x.data().e||[]).map(e=>({...e,v:Number(e.v)||0,date:String(e.date)})));
-  d.e=Object.values(byMonth).flat();const first=!got.e;if(!s.metadata?.fromCache)got.e=true;refresh();if(first&&got.e&&(tab=='meal'||tab=='cook'))form();
+  d.e=Object.values(byMonth).flat();const first=!got.e;if(!s.metadata?.fromCache)got.e=true;refresh();if(first&&got.e&&(tab=='meal'||tab=='cook'||tab=='extra'))form();
  },fail);
 })();
 </script></body></html>
