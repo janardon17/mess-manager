@@ -26,9 +26,10 @@ small{opacity:.75}
 th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line)}.chk{white-space:nowrap;font-size:.85rem}.chk input{width:auto;margin:0}
 .man{display:block}.pots{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:center}.pots input[type=checkbox]{width:auto;margin:0}.row .pots input[type=number]{width:3.5rem;margin:0}
 .tbl{margin-top:1.4rem}.tbl summary{font-size:1.1rem;font-weight:700;cursor:pointer;padding:.5rem .75rem;background:var(--card);border:1px solid var(--line)}
+.dt{display:block;font-weight:600;margin:-.3rem 0 .5rem}
 </style></head><body><main>
 <h1><input id="mess" maxlength="60" placeholder="মেসের নাম লিখুন ✎" aria-label="মেসের নাম" style="font:inherit;color:inherit;border:0;background:transparent;margin:0;padding:0"></h1>
-<p><small id="who_"></small> <button id="out" hidden>লগআউট</button></p>
+<p><small id="today"></small> · <small id="who_"></small> <button id="out" hidden>লগআউট</button></p>
 <details id="loginbox" class="box"><summary>ম্যানেজার লগইন</summary><input id="em" type="email" placeholder="ইমেইল"><input id="pa" type="password" placeholder="পাসওয়ার্ড"><button class="go" id="in">লগইন</button> <button id="forgot">পাসওয়ার্ড ভুলে গেছি</button><p id="fmsg" role="status"></p></details>
 <p><label>কোন মাস<input type="month" id="month"></label></p>
 <h2>মাসের মোট হিসাব</h2><div class="box" id="sum"></div>
@@ -43,7 +44,7 @@ th:first-child{position:sticky;left:0;background:var(--card)}textarea{font:inher
 <p id="msg" role="status"></p>
 <h2>খাতার এন্ট্রি</h2><div class="box" id="log"></div>
 <h2>সব তথ্য রিসেট</h2><div class="box"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="off" aria-label="রিসেট পাসওয়ার্ড"><button id="reset">রিসেট</button><p id="rmsg" role="status"></p></div>
-<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৮</small></p>
+<p style="text-align:center"><small>Developed by JANARDON · সংস্করণ ৯</small></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -74,6 +75,9 @@ const S=['সকাল','দুপুর','রাত'],SH=['স','দু','র�
 const charge=f=>f[1]=='1'&&f[2]=='1'?30:(f[1]=='1'||f[2]=='1'?20:0);
 const isOff=(p,day)=>(d.off||[]).some(o=>o.who===p&&day>=o.from&&(!o.to||day<o.to));
 const locked=e=>!e.ts||Date.now()-e.ts>36e5;
+const WD=['রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার','শুক্রবার','শনিবার'];
+const wd=s=>WD[new Date(s+'T12:00:00').getDay()]||'';
+const fmt=s=>/^\d{4}-\d\d-\d\d$/.test(s)?`${wd(s)}, ${s.slice(8)}/${s.slice(5,7)}/${s.slice(0,4)}`:s;
 function calc(){
  const M=inMonth(),meals=M.filter(e=>e.t=='meal'&&e.f),baz=sum('bazar'),oth=sum('other'),got=sum('rice'),used=sum('cook');
  const all=[...new Set([...d.m,...M.filter(e=>e.who).map(e=>e.who)])];
@@ -128,16 +132,16 @@ function draw(){
  const look={};meals.forEach(e=>look[e.date+'|'+e.who]=e.f);
  const td=v=>`<td>${v?v:''}</td>`,line=(name,f,t)=>`<tr><th>${name}</th>`+ds.map(x=>td(f(x))).join('')+td(t)+'</tr>';
  const daily=t=>x=>{const v=M.filter(e=>e.t==t&&e.date==x).reduce((a,e)=>a+e.v,0);return v?n(v):''};
- $('sheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}</th>`).join('')+'<th>মিল টাকা</th></tr>'
+ $('sheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}<br><small>${wd(x).replace('বার','')}</small></th>`).join('')+'<th>মিল টাকা</th></tr>'
   +all.map(p=>line(esc(p),x=>SH.filter((_,i)=>look[x+'|'+p]?.[i]=='1').join(' '),n(bill[p]||0))).join('')
   +S.map((v,i)=>line(v+'ের মিল',x=>eat[x+i]?n(eat[x+i]):'',n(count[i]))).join('')
   +line('বাজার ৳',daily('bazar'),n(baz))+'</table>';
  const mine=(p,x)=>S.map((v,i)=>{const q=M.filter(e=>e.t=='cook'&&e.who===p&&e.date==x&&e.s==v).reduce((a,e)=>a+e.v,0);return q?SH[i]+n(q):''}).filter(Boolean).join(' ');
- $('rsheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত (পট)</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}</th>`).join('')+'<th>মোট পট</th></tr>'
+ $('rsheet').innerHTML='<small>স = সকাল, দু = দুপুর, রা = রাত (পট)</small><table><tr><th>সদস্য</th>'+ds.map((x,i)=>`<th>${n(i+1)}<br><small>${wd(x).replace('বার','')}</small></th>`).join('')+'<th>মোট পট</th></tr>'
   +all.map(p=>line(esc(p),x=>mine(p,x),n((ate[p]||[0,0,0]).reduce((a,b)=>a+b,0)))).join('')
   +S.map((v,i)=>line(v+'ের চাল',x=>cookDay[x+i]?n(cookDay[x+i]):'',n(cook[i]))).join('')
   +line('মোট রান্না',daily('cook'),n(used))+line('চাল জমা',daily('rice'),n(got))+'</table>';
- $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)?'':row(`${esc(e.date)} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
+ $('log').innerHTML='<small>চাল ও টাকার শেষ ৫০টি এন্ট্রি</small>'+d.e.map((e,i)=>!e.date.startsWith(month)||e.t=='meal'||(e.t=='cook'&&e.who)?'':row(`${esc(fmt(e.date))} · ${T[e.t]}${e.t=='cook'?' ('+esc(e.s||'বেলা নেই')+')':e.t=='guest'?' ('+S.filter((_,i)=>e.f[i]=='1').join(', ')+(+e.x?', বাড়তি চাল '+n(+e.x)+' পট':'')+')':e.t=='extra'?' ('+S[e.f.indexOf('1')]+', পট)':''} · ${esc(e.t=='cook'?'মেস':e.who||'মেস ফান্ড')}: ${n(e.v)}${e.note?'<br><small>'+esc(e.note)+'</small>':''}`,locked(e)?'<small>🔒 লক</small>':`<button data-del="${esc(e.id)}">মুছুন</button>`)).filter(Boolean).slice(-50).reverse().join('');
  $('tabs').innerHTML=Object.keys(T).map(k=>`<button data-tab="${k}" aria-pressed="${k==tab}">${T[k]}</button>`).join('');
 }
 function srcDay(day,has){if(d.e.some(e=>e.date===day&&has(e)))return day;return d.e.filter(e=>e.date<day&&has(e)).map(e=>e.date).sort().pop()}
@@ -156,8 +160,8 @@ document.addEventListener('change',ev=>{if(tab!='cook')return;const t=ev.target;
  if(t.dataset.c!==undefined)qty(t).value=t.checked?(qty(t).value||1):''});
 document.addEventListener('input',ev=>{const k=ev.target.dataset.q;if(k)box(k).checked=+ev.target.value>0});
 function form(){
- if(tab=='off'){$('form').innerHTML=`<label>কোন তারিখ থেকে কার্যকর<input type="date" id="od" value="${local()}"></label>`+(d.m.map((p,i)=>{const o=(d.off||[]).find(o=>o.who===p&&!o.to);return row(esc(p)+(o?`<br><small class="minus">বন্ধ: ${esc(o.from)} থেকে</small>`:'<br><small class="plus">চালু</small>'),`<button data-off="${i}">${o?'চালু করুন':'বন্ধ করুন'}</button>`)}).join('')||'আগে সদস্য যোগ করুন।');return}
- if(tab=='member'){$('form').innerHTML='<label>নাম (প্রতি লাইনে একজন, একসাথে ৪০ জনও দিতে পারেন)<textarea id="name" rows="8"></textarea></label><button class="go" id="add">যোগ করুন</button><h2>সদস্য বাদ দিন</h2>'+(d.m.map((p,i)=>row(esc(p),`<button data-rm="${i}">বাদ দিন</button>`)).join('')||'এখনো কোনো সদস্য নেই।');return}
+ if(tab=='off'){$('form').innerHTML=`<label>কোন তারিখ থেকে কার্যকর<input type="date" id="od" value="${local()}"></label>`+(d.m.map((p,i)=>{const o=(d.off||[]).find(o=>o.who===p&&!o.to);return row(esc(p)+(o?`<br><small class="minus">বন্ধ: ${esc(fmt(o.from))} থেকে</small>`:'<br><small class="plus">চালু</small>'),`<button data-off="${i}">${o?'চালু করুন':'বন্ধ করুন'}</button>`)}).join('')||'আগে সদস্য যোগ করুন।');return}
+ if(tab=='member'){$('form').innerHTML='<label>নাম (প্রতি লাইনে একজন, একসাথে ৪০ জনও দিতে পারেন)<textarea id="name" rows="8"></textarea></label><button class="go" id="add">যোগ করুন</button><h2>সদস্য বাদ দিন</h2>'+(d.m.map((p,i)=>row(esc(p),`<button data-edit="${i}">নাম বদলান</button> <button data-rm="${i}">বাদ দিন</button>`)).join('')||'এখনো কোনো সদস্য নেই।');return}
  if(tab=='meal'){const day=local().startsWith(month)?local():month+'-01';
   $('form').innerHTML=`<label>তারিখ<input type="date" id="date" max="${local()}" value="${day}"></label><div class="row"><b>সবাই</b>${boxes(i=>`data-all="${i}"`)}</div>`+d.m.map((p,i)=>`<div class="row"><span>${n(i+1)}. ${esc(p)}</span>${boxes(j=>`data-m="${i}" data-s="${j}"`)}</div>`).join('')+'<button class="go" id="add">এই দিনের মিল সেভ করুন</button>';fill();return}
  if(tab=='guest'){const day=local().startsWith(month)?local():month+'-01';
@@ -177,13 +181,21 @@ const putMonth=(m,list)=>db.doc('months/'+m).set({e:list});
 const part=date=>date.slice(0,7)+'-'+Math.min(3,Math.ceil(+date.slice(8)/10));
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.edit){const i=b.dataset.edit;b.closest('.row').innerHTML=`<input data-new="${i}" value="${esc(d.m[i]).replace(/"/g,'&quot;')}" aria-label="নতুন নাম"><button data-save="${i}">সেভ</button>`;return}
  if(b.dataset.tab){tab=b.dataset.tab;say('');draw();form();return}
- if(!b.dataset.del&&!b.dataset.rm&&!b.dataset.off&&b.id!='add'&&b.id!='import')return;
+ if(!b.dataset.del&&!b.dataset.rm&&!b.dataset.off&&!b.dataset.save&&b.id!='add'&&b.id!='import')return;
  if(b.dataset.rm&&!b.dataset.sure){b.dataset.sure=1;b.textContent='নিশ্চিত? আবার চাপুন';return}
  if(!db||!got.m||!got.e){say('সার্ভারের হিসাব এখনো লোড হয়নি।');return}
  if(busy)return;
  let job,done=()=>{};
- if(b.dataset.off){
+ if(b.dataset.save){
+  const i=b.dataset.save,from=d.m[i],to=document.querySelector(`[data-new="${i}"]`).value.trim();
+  if(!to||to===from){say('নতুন নাম লিখুন।');return}
+  if(d.m.includes(to)||d.e.some(e=>e.who===to)){say('এই নাম আগে থেকেই আছে।');return}
+  job=()=>{const w=db.batch(),ren=x=>x.who===from?{...x,who:to}:x;
+   for(const k in byMonth)if(byMonth[k].some(e=>e.who===from))w.set(db.doc('months/'+k),{e:byMonth[k].map(ren)});
+   w.set(db.doc('meta/members'),{list:d.m.map(p=>p===from?to:p)});w.set(db.doc('meta/off'),{list:(d.off||[]).map(ren)});return w.commit()};
+ }else if(b.dataset.off){
   const who=d.m[b.dataset.off],day=$('od').value,list=d.off||[];
   if(!day){say('তারিখ দিন।');return}
   const open=list.find(o=>o.who===who&&!o.to);
@@ -310,6 +322,10 @@ $('pdf').addEventListener('click',async()=>{
   psay('PDF তৈরি হয়েছে।');
  }catch(x){psay('PDF সেভ হয়নি। আবার চেষ্টা করুন।')}
 });
+function dates(){document.querySelectorAll('input[type=date]').forEach(x=>{let t=x.nextElementSibling;if(!t||t.className!='dt'){t=document.createElement('small');t.className='dt';x.after(t)}const v=x.value?fmt(x.value):'';if(t.textContent!==v)t.textContent=v})}
+if(window.MutationObserver)new MutationObserver(dates).observe($('form'),{childList:true,subtree:true});
+document.addEventListener('input',dates);document.addEventListener('change',dates);
+$('today').textContent='আজ: '+fmt(local());
 $('month').max=month;$('month').value=month;
 $('month').addEventListener('change',ev=>{if(ev.target.value&&ev.target.value<=local().slice(0,7)){month=ev.target.value;draw();form()}});
 draw();form();
